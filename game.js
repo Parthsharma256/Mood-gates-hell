@@ -251,8 +251,128 @@ function drawflats() {
   }
 }
 
+const wallkeys = {
+  1: 'wallmetal',
+  2: 'walltech',
+  3: 'wallhell',
+  4: 'walldoor',
+  5: 'wallexit',
+  6: 'wallcracked'
+};
+
+function drawwalls() {
+  const grid = testworld.grid;
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const mboost = player.muzzlelight || 0;
+
+  for (let x = 0; x < screenw; x++) {
+    const camx = (2 * x) / screenw - 1;
+    const raydx = player.dirx + player.planex * camx;
+    const raydy = player.diry + player.planey * camx;
+
+    let mapx = Math.floor(player.x);
+    let mapy = Math.floor(player.y);
+    const deltax = raydx === 0 ? 1e30 : Math.abs(1 / raydx);
+    const deltay = raydy === 0 ? 1e30 : Math.abs(1 / raydy);
+
+    let stepx;
+    let sidedistx;
+    let stepy;
+    let sidedisty;
+
+    if (raydx < 0) {
+      stepx = -1;
+      sidedistx = (player.x - mapx) * deltax;
+    } else {
+      stepx = 1;
+      sidedistx = (mapx + 1.0 - player.x) * deltax;
+    }
+
+    if (raydy < 0) {
+      stepy = -1;
+      sidedisty = (player.y - mapy) * deltay;
+    } else {
+      stepy = 1;
+      sidedisty = (mapy + 1.0 - player.y) * deltay;
+    }
+
+    let hit = 0;
+    let side = 0;
+    let perpdist = 1;
+    let wallx = 0;
+
+    for (let i = 0; i < 48; i++) {
+      if (sidedistx < sidedisty) {
+        sidedistx += deltax;
+        mapx += stepx;
+        side = 0;
+      } else {
+        sidedisty += deltay;
+        mapy += stepy;
+        side = 1;
+      }
+
+      if (mapy < 0 || mapy >= rows || mapx < 0 || mapx >= cols) break;
+      const cell = grid[mapy][mapx];
+      if (cell > 0) {
+        const dist = side === 0 ? sidedistx - deltax : sidedisty - deltay;
+        let wx = side === 0 ? player.y + dist * raydy : player.x + dist * raydx;
+        wx -= Math.floor(wx);
+
+        if (cell === 4) {
+          const open = testworld.getdooropen(mapx, mapy);
+          if (wx < open) continue;
+          wx -= open;
+        }
+
+        hit = cell;
+        perpdist = Math.max(0.05, dist);
+        wallx = wx;
+        break;
+      }
+    }
+
+    zbuf[x] = perpdist;
+    if (!hit) continue;
+
+    const tex = assetstore[wallkeys[hit] || 'wallmetal'];
+    if (!tex) continue;
+
+    const lineh = Math.floor(screenh / perpdist);
+    const drawstart = Math.max(0, Math.floor(-lineh / 2 + halfh));
+    const drawend = Math.min(screenh - 1, Math.floor(lineh / 2 + halfh));
+
+    let texx = Math.floor(wallx * texsize);
+    if ((side === 0 && raydx > 0) || (side === 1 && raydy < 0)) {
+      texx = texsize - texx - 1;
+    }
+    texx &= texmask;
+
+    const tlight = testworld.getlightat(mapx, mapy);
+    const sidemult = side === 1 ? 0.72 : 1.0;
+    const fog = Math.max(minshade, 1 - perpdist / maxfogdist);
+    const shade = Math.min(1.25, fog * sidemult * tlight + mboost * fog);
+
+    const step = texsize / lineh;
+    let texpos = (drawstart - halfh + lineh / 2) * step;
+
+    for (let y = drawstart; y <= drawend; y++) {
+      const texy = (texpos | 0) & texmask;
+      texpos += step;
+      const ti = (texy * texsize + texx) * 4;
+      const fi = (y * screenw + x) * 4;
+      framebuf[fi] = tex.data[ti] * shade;
+      framebuf[fi + 1] = tex.data[ti + 1] * shade;
+      framebuf[fi + 2] = tex.data[ti + 2] * shade;
+      framebuf[fi + 3] = 255;
+    }
+  }
+}
+
 function renderframe() {
   drawflats();
+  drawwalls();
   ctx.putImageData(frameimg, 0, 0);
 }
 
