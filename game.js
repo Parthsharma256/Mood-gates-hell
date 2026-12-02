@@ -376,10 +376,66 @@ function renderframe() {
   ctx.putImageData(frameimg, 0, 0);
 }
 
+const keys = {};
+
+window.addEventListener('keydown', function (e) {
+  keys[e.code] = true;
+});
+
+window.addEventListener('keyup', function (e) {
+  keys[e.code] = false;
+});
+
+canvas.addEventListener('click', function () {
+  if (gamestate === 'playing' && canvas.requestPointerLock) {
+    canvas.requestPointerLock();
+  }
+});
+
+window.addEventListener('mousemove', function (e) {
+  if (gamestate === 'playing' && document.pointerLockElement === canvas) {
+    rotplayer(e.movementX * mousesens);
+  }
+});
+
+function updateplayer(dt) {
+  let fwd = 0;
+  let str = 0;
+  let turn = 0;
+
+  if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
+  if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+  if (keys['KeyD']) str += 1;
+  if (keys['KeyA']) str -= 1;
+  if (keys['ArrowLeft']) turn -= 1;
+  if (keys['ArrowRight']) turn += 1;
+
+  if (turn !== 0) rotplayer(turn * turnspeed * dt);
+
+  const sprint = (keys['ShiftLeft'] || keys['ShiftRight']) ? sprintmult : 1.0;
+  const mag = Math.hypot(fwd, str);
+
+  if (mag > 0) {
+    const nf = fwd / mag;
+    const ns = str / mag;
+    const spd = movespeed * sprint * dt;
+    const dx = (player.dirx * nf - player.diry * ns) * spd;
+    const dy = (player.diry * nf + player.dirx * ns) * spd;
+
+    if (!iswall(player.x + dx + Math.sign(dx) * playerrad, player.y)) {
+      player.x += dx;
+    }
+    if (!iswall(player.x, player.y + dy + Math.sign(dy) * playerrad)) {
+      player.y += dy;
+    }
+  }
+}
+
 function gameloop(now) {
   const dt = Math.min(0.05, (now - lasttime) / 1000);
   lasttime = now;
   if (gamestate === 'playing') {
+    updateplayer(dt);
     renderframe();
   }
   requestAnimationFrame(gameloop);
