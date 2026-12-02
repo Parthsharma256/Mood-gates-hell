@@ -177,4 +177,93 @@ startbtn.addEventListener('click', function () {
   gamestate = 'playing';
 });
 
+const frameimg = ctx.createImageData(screenw, screenh);
+const framebuf = frameimg.data;
+const zbuf = new Float32Array(screenw);
+let lasttime = performance.now();
+
+function drawflats() {
+  const floortex = assetstore[testworld.floorkey];
+  const ceiltex = assetstore[testworld.ceilkey];
+
+  for (let x = 0; x < screenw; x++) {
+    const idx = (halfh * screenw + x) * 4;
+    framebuf[idx] = 10;
+    framebuf[idx + 1] = 10;
+    framebuf[idx + 2] = 12;
+    framebuf[idx + 3] = 255;
+  }
+
+  const rdx0 = player.dirx - player.planex;
+  const rdy0 = player.diry - player.planey;
+  const rdx1 = player.dirx + player.planex;
+  const rdy1 = player.diry + player.planey;
+  const posz = 0.5 * screenh;
+  const mboost = player.muzzlelight || 0;
+
+  for (let y = halfh + 1; y < screenh; y++) {
+    const rowdist = posz / (y - halfh);
+    const stepx = (rowdist * (rdx1 - rdx0)) / screenw;
+    const stepy = (rowdist * (rdy1 - rdy0)) / screenw;
+    let fx = player.x + rowdist * rdx0;
+    let fy = player.y + rowdist * rdy0;
+
+    const basefog = Math.max(minshade, 1 - rowdist / maxfogdist);
+    const ceily = screenh - 1 - y;
+
+    for (let x = 0; x < screenw; x++) {
+      const tx = ((fx * texsize) | 0) & texmask;
+      const ty = ((fy * texsize) | 0) & texmask;
+      const ti = (ty * texsize + tx) * 4;
+      const tlight = testworld.getlightat(fx | 0, fy | 0);
+      const shade = Math.min(1.25, basefog * tlight + mboost * basefog);
+
+      fx += stepx;
+      fy += stepy;
+
+      const fi = (y * screenw + x) * 4;
+      if (floortex) {
+        framebuf[fi] = floortex.data[ti] * shade;
+        framebuf[fi + 1] = floortex.data[ti + 1] * shade;
+        framebuf[fi + 2] = floortex.data[ti + 2] * shade;
+        framebuf[fi + 3] = 255;
+      } else {
+        framebuf[fi] = 24;
+        framebuf[fi + 1] = 24;
+        framebuf[fi + 2] = 28;
+        framebuf[fi + 3] = 255;
+      }
+
+      const ci = (ceily * screenw + x) * 4;
+      if (ceiltex) {
+        const cshade = shade * 0.85;
+        framebuf[ci] = ceiltex.data[ti] * cshade;
+        framebuf[ci + 1] = ceiltex.data[ti + 1] * cshade;
+        framebuf[ci + 2] = ceiltex.data[ti + 2] * cshade;
+        framebuf[ci + 3] = 255;
+      } else {
+        framebuf[ci] = 16;
+        framebuf[ci + 1] = 16;
+        framebuf[ci + 2] = 20;
+        framebuf[ci + 3] = 255;
+      }
+    }
+  }
+}
+
+function renderframe() {
+  drawflats();
+  ctx.putImageData(frameimg, 0, 0);
+}
+
+function gameloop(now) {
+  const dt = Math.min(0.05, (now - lasttime) / 1000);
+  lasttime = now;
+  if (gamestate === 'playing') {
+    renderframe();
+  }
+  requestAnimationFrame(gameloop);
+}
+
 bootgame();
+requestAnimationFrame(gameloop);
