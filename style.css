@@ -113,3 +113,23 @@ html, body {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+#debughud {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(10, 12, 16, 0.78);
+  border: 1px solid #4f5460;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+#debughud .hint {
+  color: #ffc864;
+}

@@ -18,6 +18,8 @@ const loadoverlay = document.getElementById('loadoverlay');
 const loadstatus = document.getElementById('loadstatus');
 const loadbar = document.getElementById('loadbar');
 const startbtn = document.getElementById('startbtn');
+const fpsreadout = document.getElementById('fpsreadout');
+const posreadout = document.getElementById('posreadout');
 
 canvas.width = screenw;
 canvas.height = screenh;
@@ -181,6 +183,8 @@ const frameimg = ctx.createImageData(screenw, screenh);
 const framebuf = frameimg.data;
 const zbuf = new Float32Array(screenw);
 let lasttime = performance.now();
+let fpsframes = 0;
+let fpsaccum = 0;
 
 function drawflats() {
   const floortex = assetstore[testworld.floorkey];
@@ -437,6 +441,14 @@ function gameloop(now) {
   if (gamestate === 'playing') {
     updateplayer(dt);
     renderframe();
+    fpsframes++;
+    fpsaccum += dt;
+    if (fpsaccum >= 0.4) {
+      fpsreadout.textContent = 'FPS: ' + Math.round(fpsframes / fpsaccum);
+      posreadout.textContent = 'POS: ' + player.x.toFixed(1) + ', ' + player.y.toFixed(1);
+      fpsframes = 0;
+      fpsaccum = 0;
+    }
   }
   requestAnimationFrame(gameloop);
 }
